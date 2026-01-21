@@ -1,0 +1,31 @@
+# Variables
+$TenantId     = "YOUR_TENANT_ID"
+$ClientId     = "YOUR_APP_CLIENT_ID"
+$ClientSecret = "YOUR_APP_CLIENT_SECRET"
+
+# Connect non-interactively
+Connect-MgGraph -ClientId $ClientId -TenantId $TenantId -ClientSecret $ClientSecret
+
+# Get all users with sign-in activity
+$users = Get-MgUser -All -Property "id,displayName,userPrincipalName,createdDateTime,signInActivity"
+
+# Filter: created more than 45 days ago AND never logged in
+$report = foreach ($user in $users) {
+    $created = $user.CreatedDateTime
+    $signin  = $user.SignInActivity
+
+    if ($created -lt (Get-Date).AddDays(-45)) {
+        if (-not $signin.LastSignInDateTime) {
+            [PSCustomObject]@{
+                UserPrincipalName = $user.UserPrincipalName
+                DisplayName       = $user.DisplayName
+                CreatedDate       = $created
+                LastSignIn        = $null
+            }
+        }
+    }
+}
+
+# Export to CSV
+$report | Export-Csv -Path "NeverLoggedInUsers.csv" -NoTypeInformation
+Write-Host "Report exported: NeverLoggedInUsers.csv"
